@@ -1,0 +1,20 @@
+name: climae-daylight
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - python=3.12
+  - numpy
+  - pandas
+  - scipy
+  - xarray
+  - netcdf4
+  - snakemake-minimal
+  - pyarrow           # écriture parquet (cross_osm)
+  # --- étape cross_osm uniquement (réseau requis) ---
+  - geopandas
+  - osmnx
+  - shapely
+# Note : le masque solaire est calculé en interne (algo NOAA, cf. solar.py),
+# donc pas de dépendance pvlib. La tendance utilise scipy (pas de pymannkendall).
