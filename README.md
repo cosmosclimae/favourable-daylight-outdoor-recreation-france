@@ -1,251 +1,275 @@
-Favourable daylight windows for outdoor recreation in France
+# Climate change is shrinking favourable daylight windows for outdoor recreation in France
 
-Code accompanying the study:
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22079435.svg)](https://doi.org/10.5281/zenodo.22079435)
+[![Code](https://img.shields.io/badge/code-MIT-2ea44f?logo=github&logoColor=white)](LICENSE)
+[![Data](https://img.shields.io/badge/data-CC%20BY%204.0-6f42c1?logo=creativecommons&logoColor=white)](https://creativecommons.org/licenses/by/4.0/)
+[![Python](https://img.shields.io/badge/Python-3.x-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![ERA5--Land](https://img.shields.io/badge/climate-ERA5--Land-0b74de?logo=icloud&logoColor=white)](https://cds.climate.copernicus.eu/)
+[![France](https://img.shields.io/badge/study%20area-France-0055A4?logo=googlemaps&logoColor=white)](#study-design)
 
-Climate change is shrinking favourable daylight windows for outdoor recreation: evidence from sports facilities across France
+🌡️ **Heat stress** · ☀️ **Daylight** · 🏟️ **Outdoor sports facilities** · 🗺️ **France 1991–2025**
+Reproducible pipeline and figures for:
 
-Dimitri Defrance — CosmosClimae, Montpellier, France
+> **Defrance, D. (2026).** *Climate change is shrinking favourable daylight windows for outdoor recreation: evidence from sports facilities across France.* Prepared for *Journal of Outdoor Recreation and Tourism*.  
+> Data snapshot: Zenodo **10.5281/zenodo.22079435**.
 
-Overview
+This repository quantifies how climate warming is changing the **time of day available for outdoor recreation under both thermally favourable conditions and natural daylight**. It combines **hourly ERA5-Land** meteorology, reconstructed **Wet-Bulb Globe Temperature (WBGT)**, astronomical solar geometry, and the French **Data ES** national inventory of outdoor sports facilities over metropolitan France for 1991–2025.
 
-This repository contains the code used to analyse changes in the temporal accessibility of outdoor recreation across metropolitan France from 1991 to 2025.
+Headline result: favourable daylight time contracts most strongly in southern and south-western France, particularly during summer afternoons. The remaining thermally favourable time is increasingly concentrated towards the cooler margins of the day, where natural light is more limited. Intersecting these trends with **226,516 outdoor sports facilities** reveals strong regional inequalities in exposure and in present-day lighting capacity.
 
-The analysis combines:
+---
 
-hourly ERA5-Land meteorological data;
+## Contents
 
-Wet-Bulb Globe Temperature (WBGT);
+```text
+.
+├── README.md
+├── LICENSE
+├── wbgt_core.py
+├── reduce_month.py
+├── build_annual.py
+├── compute_trends.py
+├── hour_decade_prob.py
+├── compute_s3_solar_sensitivity_v2.py
+└── make_paper_figures_final_v4.py
+```
 
-astronomical solar geometry;
+The scripts cover:
 
-the French Data ES inventory of outdoor sports facilities;
+- hourly WBGT reconstruction;
+- solar-elevation and daylight classification;
+- monthly and annual aggregation;
+- favourable daylight and favourable dark-hour metrics;
+- Theil–Sen trend estimation and monotonic-trend testing;
+- hour-by-month diagnostics;
+- sensitivity analyses; and
+- generation of the six main and six supplementary figures.
 
-spatial trend analysis; and
+---
 
-regional and sport-specific exposure analyses.
+## Data
 
-The central metric is the amount of time during which conditions are simultaneously thermally favourable and naturally illuminated.
+The data are **not stored in Git**. The processed products used in the paper are archived in the companion Zenodo record:
 
-The main analysis focuses on May–September (MJJAS), with sensitivity analyses for alternative WBGT thresholds, seasonal definitions and natural-light thresholds.
+**Zenodo data record:** [10.5281/zenodo.22079435](https://doi.org/10.5281/zenodo.22079435)
 
-Scientific framework
+At the top level of the Zenodo record:
 
-For each grid cell and hour, two conditions are evaluated:
+| File | What it is |
+|------|------------|
+| `annual_1991.nc` … `annual_2025.nc` | Annual hourly-derived favourable daylight/dark counts and metrics |
+| `trends_MJJAS.nc` | 1991–2025 trends for the main May–September analysis |
+| `trends_AMJJASO.nc` | April–October seasonal sensitivity |
+| `prob_1991-2000.nc` | Hour × month probability of thermally favourable conditions, early period |
+| `prob_2016-2025.nc` | Hour × month probability of thermally favourable conditions, recent period |
+| `trends_solar_sensitivity_MJJAS.nc` | Sensitivity to the natural-light definition |
+| `data_es_outdoor_analysis.*` | Processed outdoor sports-facility dataset used in the exposure analysis |
+| `Figure*.png` / `Figure*.pdf` | Final manuscript and supplementary figures, if included |
 
-Thermal favourability, based on WBGT.
+Raw ERA5-Land files are **not redistributed**.
 
-Natural-light availability, based on solar elevation.
+### Original sources
 
-Their intersection defines favourable daylight time:
+| Dataset | Provider / access | Use |
+|---------|-------------------|-----|
+| ERA5-Land hourly reanalysis | Copernicus Climate Data Store | 2-m air temperature, 2-m dew-point temperature and surface solar radiation |
+| Data ES | French Ministry responsible for Sports | Geolocated outdoor sports facilities, activity, region and present-day lighting status |
 
-[
+The original datasets remain subject to their own terms and licences.
+
+---
+
+## Study design
+
+- **Domain:** metropolitan France
+- **Period:** 1991–2025
+- **Grid:** ERA5-Land, 0.1°
+- **Hours analysed:** 06:00–23:00 local time
+- **Main season:** May–September (MJJAS)
+- **Sensitivity season:** April–October (AMJJASO)
+- **Main WBGT threshold:** 28 °C
+- **Sensitivity thresholds:** 26, 30 and 32 °C
+- **Main natural-light definition:** solar elevation ≥ −6° (civil twilight)
+- **Sensitivity definition:** solar elevation ≥ 0° (geometric horizon)
+
+The strict Data ES outdoor selection retains facilities classified as `découvert`, `site naturel`, or `site naturel aménagé`; `extérieur couvert` facilities are excluded.
+
+---
+
+## Key methods
+
+### WBGT
+
+Relative humidity is reconstructed from air temperature and dew-point temperature. Natural wet-bulb temperature is estimated using **Stull (2011)** and black-globe temperature using **Hajizadeh et al. (2017)**.
+
+\[
+WBGT = 0.7T_w + 0.2T_g + 0.1T_a
+\]
+
+The reconstructed WBGT is used as a consistent meteorological heat-stress proxy rather than an in-situ physiological measurement.
+
+### Favourable daylight window
+
+An hour is considered part of the favourable daylight window when:
+
+\[
+WBGT < T_c
+\]
+
+and
+
+\[
+\alpha_{\mathrm{solar}} \ge -6^\circ
+\]
+
+for the main analysis.
+
+Seasonal mean favourable daylight time is denoted:
+
+\[
 H_{\mathrm{fav,day}}
-]
+\]
 
-Favourable hours occurring outside the natural-light window are retained separately as:
+Thermally favourable hours outside the natural-light window are retained as:
 
-[
+\[
 H_{\mathrm{fav,dark}}
-]
+\]
 
-A complementary climatic timing indicator is defined as:
+The climatic **Lighting Dependency** indicator is:
 
-[
+\[
 LD = 100 \times
 \frac{H_{\mathrm{fav,dark}}}
 {H_{\mathrm{fav,day}} + H_{\mathrm{fav,dark}}}
-]
+\]
 
-where LD is referred to as Lighting Dependency in the manuscript. It is a climatic timing indicator and does not represent observed electricity use or behavioural dependence on artificial lighting.
+`LD` is a climatic timing indicator; it does not measure electricity use or observed behavioural dependence on lighting.
 
-Study domain and period
+### Trends
 
-Domain: metropolitan France
+- **Magnitude:** Theil–Sen slope
+- **Significance:** Mann–Kendall-type monotonic trend test
+- **Minimum coverage:** 80% of annual values
+- `H_fav,day` trend: `min day⁻¹ decade⁻¹`
+- `LD` trend: `percentage points decade⁻¹`
 
-Spatial resolution: 0.1°
+### High exposure
 
-Period: 1991–2025
+High exposure is defined from the distribution of climate-cell loss rates among unique 0.1° cells containing at least one outdoor facility.
 
-Main season: May–September (MJJAS)
+The threshold is the **80th percentile** of this occupied-cell distribution. Facilities in cells at or above this value are classified as highly exposed.
 
-Sensitivity season: April–October (AMJJASO)
+---
 
-Local hours analysed: 06:00–23:00
+## Reproduce
 
-Main WBGT threshold: 28 °C
+There are two practical entry points.
 
-Sensitivity thresholds: 26, 30 and 32 °C
+### Path A — short (recommended): start from the Zenodo derived data
 
-Main natural-light threshold: solar elevation ≥ −6° (civil twilight)
+Download the processed products from Zenodo and place them at the paths expected by the scripts.
 
-Sensitivity threshold: solar elevation ≥ 0° (geometric horizon)
+Then regenerate the final figures with:
 
-Data sources
+```bash
+python make_paper_figures_final_v4.py --only everything
+```
 
-ERA5-Land
+This reproduces the manuscript figures without downloading or reprocessing the complete hourly ERA5-Land archive.
 
-Hourly meteorological data are obtained from the Copernicus Climate Data Store.
+### Path B — full: rebuild the climate products from ERA5-Land
 
-Main variables used:
+Starting from the original hourly ERA5-Land fields:
 
-2-m air temperature;
+```text
+ERA5-Land hourly fields
+        ↓
+WBGT + solar geometry
+        ↓
+monthly / annual favourable-hour counts
+        ↓
+1991–2025 trends + hour-by-month diagnostics
+        ↓
+Data ES intersection
+        ↓
+main + supplementary figures
+```
 
-2-m dew-point temperature;
+The scripts in this repository implement these processing steps. Local data paths must be adapted to the user's environment.
 
-surface solar radiation downwards.
+---
 
-ERA5-Land source data are not redistributed in this repository.
+## Pipeline overview
 
-Data ES
+| Script | Main role |
+|--------|-----------|
+| `wbgt_core.py` | Reconstruct RH, wet-bulb temperature, globe temperature and WBGT |
+| `reduce_month.py` | Process hourly meteorology and classify favourable daylight/dark hours |
+| `build_annual.py` | Aggregate monthly outputs into annual products |
+| `compute_trends.py` | Calculate 1991–2025 grid-cell trends |
+| `hour_decade_prob.py` | Build hour × month probability fields for early/recent periods |
+| `compute_s3_solar_sensitivity_v2.py` | Recompute the daylight sensitivity using 0° vs −6° solar elevation |
+| `make_paper_figures_final_v4.py` | Produce the six main and six supplementary publication figures |
 
-Outdoor sports facilities are derived from the French Data ES national inventory maintained by the ministry responsible for Sports.
+---
 
-The analysis uses a present-day snapshot of the inventory. The strict outdoor selection retains facilities explicitly classified as:
+## Main outputs
 
-découvert;
+| Figure | Content |
+|--------|---------|
+| Figure 1 | Conceptual framework + Data ES facility density |
+| Figure 2 | Hour × month evolution of thermally favourable conditions in Mediterranean France |
+| Figure 3 | Trends in favourable daylight time and Lighting Dependency |
+| Figure 4 | Regional exposure of outdoor sports facilities |
+| Figure 5 | High-exposure facilities by present-day lighting status |
+| Figure 6 | Sport geography, climate exposure and lighting |
 
-site naturel;
+Supplementary Figures S1–S6 test threshold, season, daylight definition and trend robustness, and document Data ES structure and regional hour-by-month patterns.
 
-site naturel aménagé.
+---
 
-Facilities classified as extérieur couvert are excluded from the main analysis.
+## Interpretation
 
-The resulting analytical sample contains 226,516 outdoor sports facilities across the 13 metropolitan regions.
+The analysis measures **potential temporal accessibility**, not observed participation.
 
-The original Data ES dataset remains subject to its own terms and licence and is not covered by the software licence of this repository.
+In particular:
 
-WBGT calculation
+- ERA5-Land does not resolve facility-scale microclimate;
+- reconstructed WBGT is a meteorological proxy;
+- 28 °C is an analytical threshold, not a universal safety limit;
+- Data ES is a present-day infrastructure snapshot;
+- lighting presence does not imply nighttime opening or use;
+- sport-specific differences primarily reflect the geography of facility provision rather than intrinsic physiological sensitivity.
 
-Relative humidity is reconstructed from air temperature and dew-point temperature.
+---
 
-Natural wet-bulb temperature is estimated using the approximation of Stull (2011).
+## Licences
 
-Black-globe temperature is estimated using the empirical regression of Hajizadeh et al. (2017).
+- **Code:** MIT (see [LICENSE](LICENSE)).
+- **Derived data and figures:** CC BY 4.0 where indicated in the Zenodo record.
+- **Original data:** ERA5-Land and Data ES retain their original terms and licences.
 
-Outdoor WBGT is then calculated as:
+Derived climate products contain modified Copernicus Climate Change Service information. Neither the European Commission nor ECMWF is responsible for any use that may be made of the Copernicus information or data it contains.
 
-[
-WBGT = 0.7T_w + 0.2T_g + 0.1T_a
-]
+---
 
-The reconstructed WBGT is used as a consistent meteorological heat-stress proxy rather than as an in-situ physiological measurement.
+## Citation
 
-Trend analysis
+If you use this repository, please cite the associated article and Zenodo dataset.
 
-Annual values are analysed over 1991–2025.
+**Article**
 
-Trend magnitude: Theil–Sen slope
+> Defrance, D. (2026). *Climate change is shrinking favourable daylight windows for outdoor recreation: evidence from sports facilities across France.* [Journal / DOI to be added]
 
-Trend significance: Mann–Kendall-type monotonic trend test
+**Dataset**
 
-Minimum temporal coverage: 80% of annual values
+> Defrance, D. (2026). *Derived hourly climate and sports-facility data for assessing favourable daylight windows for outdoor recreation in France (1991–2025).* Zenodo. https://doi.org/10.5281/zenodo.22079435
 
-Trends in favourable daylight time are expressed as:
+---
 
-min day⁻¹ decade⁻¹
+## Acknowledgements
 
-Trends in Lighting Dependency are expressed as:
+Produced by **CosmosClimae** (climae.io).
 
-percentage points decade⁻¹
-
-Repository structure
-
-The exact structure may evolve, but the main workflow contains scripts for:
-
-hourly WBGT reconstruction;
-
-solar-elevation calculations;
-
-monthly and annual aggregation;
-
-calculation of favourable daylight and dark hours;
-
-trend analysis;
-
-hour-by-month diagnostics;
-
-Data ES preprocessing and spatial matching;
-
-regional and sport-specific analyses;
-
-sensitivity analyses; and
-
-final figure generation.
-
-The final publication figures can be regenerated with the figure-production script, for example:
-
-python make_paper_figures_final.py --only everything
-
-The processed datasets required to reproduce the analyses and figures are archived separately on Zenodo.
-
-Reproducibility data
-
-Derived datasets associated with the study are archived on Zenodo:
-
-Zenodo: [add DOI / URL]
-
-The Zenodo record contains the processed climate and sports-facility data required to reproduce the analyses without redistributing the full ERA5-Land hourly archive.
-
-Software environment
-
-The analysis is implemented primarily in Python and uses packages including:
-
-NumPy
-
-pandas
-
-xarray
-
-SciPy
-
-Matplotlib
-
-Cartopy
-
-Shapely
-
-PyArrow
-
-For exact package versions, use the environment file supplied with the repository if available.
-
-Figures
-
-The repository generates the six main manuscript figures and six supplementary figures.
-
-Main figures cover:
-
-conceptual framework and Data ES facility density;
-
-hour-by-month evolution of thermally favourable conditions;
-
-trends in favourable daylight time and Lighting Dependency;
-
-regional exposure of outdoor sports facilities;
-
-high exposure by current lighting status;
-
-sport-specific geography, exposure and lighting.
-
-Supplementary figures provide sensitivity and robustness analyses.
-
-Citation
-
-If you use this code, please cite the associated article and the Zenodo dataset.
-
-Article citation:
-Defrance, D. Climate change is shrinking favourable daylight windows for outdoor recreation: evidence from sports facilities across France. [journal / DOI to be added]
-
-Dataset citation:
-[Zenodo citation to be added]
-
-Licence
-
-The source code in this repository is released under the MIT License. See LICENSE.
-
-This licence applies only to the source code contained in this repository. It does not change or supersede the licences or terms of use of third-party datasets, including ERA5-Land and Data ES.
-
-Contact
-
-Dimitri Defrance
-CosmosClimae
-Montpellier, France# favourable-daylight-outdoor-recreation-france
+The author acknowledges the **Copernicus Climate Change Service (C3S)** for ERA5-Land and the **French Ministry responsible for Sports** for the open Data ES national sports-facility inventory.
