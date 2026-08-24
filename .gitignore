@@ -1,0 +1,63 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Conda
+.conda/
+conda-meta/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local / IDE files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+*~
+.cache/
+
+# Local data
+# The reproducibility datasets are archived on Zenodo, not in Git.
+data/
+*.nc
+*.nc4
+*.grib
+*.grib2
+*.parquet
+*.feather
+*.zarr/
+*.zip
+*.tar
+*.tar.gz
+*.7z
+
+# Local pipeline outputs / caches
+annual/
+trends/
+hour_decade/
+cross_dataEs/
+sensitivity_solar/
+metrics/
+paper_figures/
+
+# OS / editor backup files
+*.swp
+*.swo
