@@ -55,6 +55,8 @@ import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Patch
+from matplotlib.lines import Line2D
+import matplotlib.patheffects as pe
 from scipy.stats import theilslopes, kendalltau
 
 import cartopy.crs as ccrs
@@ -169,13 +171,13 @@ COL_TWILIGHT = "#777777"
 
 plt.rcParams.update({
     "font.family": "DejaVu Sans",
-    "font.size": 9.5,
-    "axes.titlesize": 11.5,
+    "font.size": 12.0,
+    "axes.titlesize": 13.5,
     "axes.titleweight": "semibold",
-    "axes.labelsize": 9.5,
-    "xtick.labelsize": 8.5,
-    "ytick.labelsize": 8.5,
-    "legend.fontsize": 8.5,
+    "axes.labelsize": 12.0,
+    "xtick.labelsize": 11.0,
+    "ytick.labelsize": 11.0,
+    "legend.fontsize": 11.0,
     "figure.facecolor": "white",
     "axes.facecolor": "white",
     "axes.edgecolor": "#333333",
@@ -190,7 +192,7 @@ def _set_panel_title(ax, text, pad=8):
         text,
         loc="left",
         pad=pad,
-        fontsize=11.2,
+        fontsize=13.5,
         fontweight="semibold",
     )
 
@@ -331,15 +333,15 @@ def _setup_france_map(
     gl.rotate_labels = False
     gl.xpadding = 5
     gl.ypadding = 5
-    gl.xlabel_style = {"size": 7.8, "color": "#555555", "rotation": 0}
-    gl.ylabel_style = {"size": 7.8, "color": "#555555", "rotation": 0}
+    gl.xlabel_style = {"size": 10.0, "color": "#555555", "rotation": 0}
+    gl.ylabel_style = {"size": 10.0, "color": "#555555", "rotation": 0}
 
     if title:
         ax.set_title(
             title,
             loc="left",
             pad=7,
-            fontsize=11.2,
+            fontsize=13.5,
             weight="bold",
         )
 
@@ -568,18 +570,18 @@ def figure1(cross_path, output, outline_cache=None, outdoor_only=True):
         ax.text(
             x, 20.15, lab,
             rotation=90, va="bottom", ha="right",
-            fontsize=7.2, color=col
+            fontsize=9.0, color=col
         )
 
     ax.text(
         8.5, 20.55,
         r"$H_{\mathrm{fav,day}}$: favourable + daylight",
-        color="#286C59", fontsize=9.3, weight="bold"
+        color="#286C59", fontsize=11.6, weight="bold"
     )
     ax.text(
         21.55, 20.55,
         r"$H_{\mathrm{fav,dark}}$",
-        color="#565465", fontsize=10.5, weight="bold"
+        color="#565465", fontsize=13.1, weight="bold"
     )
     ax.annotate(
         "Warming shifts the return\nto favourable conditions\ntowards dusk",
@@ -590,7 +592,7 @@ def figure1(cross_path, output, outline_cache=None, outdoor_only=True):
             color="#6D1F2B",
             linewidth=1.0,
         ),
-        fontsize=8.2,
+        fontsize=10.2,
         color="#6D1F2B",
         ha="center",
     )
@@ -846,6 +848,18 @@ def figure2(hour_old, hour_recent, output, region_bbox, region_name, months=None
         draw_solar(axes[1], sr)
         draw_solar(axes[2], sr)
 
+        solar_handles = [
+            Line2D([0], [0], color=COL_SOLAR, linewidth=1.6),
+            Line2D([0], [0], color=COL_TWILIGHT, linewidth=1.3, linestyle="--"),
+        ]
+        fig.legend(
+            solar_handles,
+            ["Sunrise / sunset (solar elevation 0°)",
+             "Civil dawn / dusk (solar elevation −6°)"],
+            loc="upper center", ncol=2, frameon=False,
+            bbox_to_anchor=(0.5, 1.0),
+        )
+
         old_lab = old.attrs.get("label", Path(hour_old).stem)
         rec_lab = recent.attrs.get("label", Path(hour_recent).stem)
 
@@ -891,7 +905,7 @@ def figure2(hour_old, hour_recent, output, region_bbox, region_name, months=None
             boundaries=diff_bounds,
             ticks=[-0.06, -0.04, -0.02, -0.01, 0.0, 0.005],
         )
-        cb2.set_label("Probability change")
+        cb2.set_label("Probability change (0.01 = 1 percentage point)")
 
         threshold = recent.attrs.get(
             "wbgt_main",
@@ -900,7 +914,7 @@ def figure2(hour_old, hour_recent, output, region_bbox, region_name, months=None
 
         fig.subplots_adjust(
             left=0.06, right=0.975,
-            bottom=0.12, top=0.96,
+            bottom=0.13, top=0.88,
         )
         _save_figure(fig, output)
 
@@ -1205,6 +1219,48 @@ def _plot_raster_cartopy(
 
 
 
+# Positions approximatives (lon, lat) des étiquettes de régions et de pays.
+REGION_LABEL_POS = {
+    "HDF": (2.75, 49.95), "NOR": (0.05, 49.05), "IDF": (2.45, 48.72),
+    "GES": (5.55, 48.65), "BRE": (-2.95, 48.15), "PDL": (-0.85, 47.40),
+    "CVL": (1.70, 47.45), "BFC": (4.95, 47.15), "NAQ": (0.15, 45.30),
+    "ARA": (4.55, 45.40), "OCC": (2.25, 43.75), "PACA": (6.15, 44.05),
+    "COR": (9.65, 42.95),
+}
+COUNTRY_LABEL_POS = {
+    "United Kingdom": (-1.9, 51.62), "Belgium": (4.75, 50.75),
+    "Germany": (8.45, 49.85), "Switzerland": (7.85, 46.85),
+    "Italy": (8.75, 45.10), "Spain": (-2.0, 41.75),
+}
+
+
+def _annotate_france_map(ax, regions=True, countries=True, scalebar=True,
+                         scalebar_km=200, scalebar_at=(-4.9, 41.25)):
+    """Étiquettes de régions (abréviations), noms de pays et barre d'échelle."""
+    halo = [pe.withStroke(linewidth=2.6, foreground="white")]
+    if regions:
+        for abbr, (lo, la) in REGION_LABEL_POS.items():
+            ax.text(lo, la, abbr, transform=PC, ha="center", va="center",
+                    fontsize=10.5, fontweight="bold", color="#262626",
+                    path_effects=halo, zorder=12)
+    if countries:
+        for name, (lo, la) in COUNTRY_LABEL_POS.items():
+            ax.text(lo, la, name, transform=PC, ha="center", va="center",
+                    fontsize=10.0, style="italic", color="#6B6B6B",
+                    path_effects=halo, zorder=12)
+    if scalebar:
+        lo0, la0 = scalebar_at
+        dlon = scalebar_km / (111.32 * math.cos(math.radians(la0)))
+        ax.plot([lo0, lo0 + dlon], [la0, la0], transform=PC,
+                color="#1E1E1E", linewidth=3.0, solid_capstyle="butt", zorder=13)
+        for x in (lo0, lo0 + dlon / 2.0, lo0 + dlon):
+            ax.plot([x, x], [la0 - 0.07, la0 + 0.07], transform=PC,
+                    color="#1E1E1E", linewidth=1.0, zorder=13)
+        ax.text(lo0 + dlon / 2.0, la0 + 0.17, f"{scalebar_km} km",
+                transform=PC, ha="center", va="bottom", fontsize=10.0,
+                color="#1E1E1E", path_effects=halo, zorder=13)
+
+
 def figure3(trends_path, ld_trends_path, output, outline_cache=None):
     tr = xr.open_dataset(trends_path)
     ld = xr.open_dataset(ld_trends_path)
@@ -1249,6 +1305,8 @@ def figure3(trends_path, ld_trends_path, output, outline_cache=None):
             p=p_l,
             label_left=False,
         )
+        _annotate_france_map(ax0, regions=True, countries=True, scalebar=True)
+        _annotate_france_map(ax1, regions=True, countries=True, scalebar=True)
 
         cb0 = fig.colorbar(
             m0, cax=cax0, orientation="horizontal", extend="both"
@@ -1356,7 +1414,7 @@ def figure4(cross_path, output, outdoor_only=True):
         r"Trend in $H_{fav,day}$ (min day$^{-1}$ decade$^{-1}$)"
     )
 
-    ax.legend(frameon=False, loc="lower left", fontsize=8.0)
+    ax.legend(frameon=False, loc="lower left", fontsize=10.0)
     fig.tight_layout(rect=(0, 0.01, 1, 0.99))
     _save_figure(fig, output)
 
@@ -1452,22 +1510,29 @@ def figure5(
             label=lab, color=color,
             edgecolor="white", linewidth=0.45, height=0.66
         )
+        for yi, (x0, v) in enumerate(zip(left, vals)):
+            if v >= 6.0:
+                ax.text(x0 + v / 2.0, yi, f"{v:.1f}%", va="center",
+                        ha="center", fontsize=10.0, color="white",
+                        fontweight="semibold")
         handles.append(bars[0])
         labels_leg.append(lab)
         left += vals
 
-    for yi, val in zip(y, pct["total_high"].values):
-        if val >= 0.25:
-            ax.text(
-                val + 0.5, yi, f"{val:.1f}%",
-                va="center", ha="left",
-                fontsize=7.8, color="#444444"
-            )
+    # Audit R1 : total affiché pour chaque région (0 % compris) ; les
+    # partitions < 4 % (non étiquetables dans la barre) sont détaillées.
+    for yi, (val, lit_v, unlit_v) in enumerate(zip(
+            pct["total_high"].values, pct["yes"].values, pct["no"].values)):
+        txt = f"Total {val:.1f}%"
+        if (0 < lit_v < 6.0) or (0 < unlit_v < 6.0):
+            txt += f" (lit {lit_v:.1f}%, unlit {unlit_v:.1f}%)"
+        ax.text(val + 0.5, yi, txt, va="center", ha="left",
+                fontsize=9.8, color="#444444")
 
     ax.set_yticks(y)
     ax.set_yticklabels(pct.index)
 
-    xmax = max(10.0, float(pct["total_high"].max()) * 1.11)
+    xmax = max(10.0, float(pct["total_high"].max()) * 1.45)
     ax.set_xlim(0, xmax)
 
     ax.set_xlabel(
@@ -1487,7 +1552,7 @@ def figure5(
     )
 
     fig.subplots_adjust(
-        left=0.20, right=0.965,
+        left=0.255, right=0.965,
         bottom=0.15, top=0.98,
     )
 
@@ -1511,13 +1576,13 @@ SPORT_PATTERNS = {
 
 # English labels used only for plotting; classification keys/regexes remain unchanged.
 SPORT_DISPLAY = {
-    "Football": "Football",
+    "Football": "Football (soccer)",
     "Tennis": "Tennis",
     "Rugby": "Rugby",
     "Athlétisme": "Athletics",
     "Basket-ball": "Basketball",
     "Handball": "Handball",
-    "Pétanque": "Pétanque",
+    "Pétanque": "Pétanque (boules)",
     "Équitation": "Equestrian",
 }
 
@@ -1662,7 +1727,7 @@ def figure6(
     axA.set_xticklabels(
         [REGION_ABBR.get(r, r) for r in regions],
         rotation=0,
-        fontsize=8.2,
+        fontsize=10.2,
     )
     _set_panel_title(
         axA,
@@ -1674,7 +1739,7 @@ def figure6(
     cbarA = fig.colorbar(
         im, ax=axA,
         orientation="horizontal",
-        pad=0.16, fraction=0.055, shrink=0.72,
+        pad=0.25, fraction=0.055, shrink=0.72,
         ticks=[-2, -1, 0, 1, 2],
     )
     cbarA.ax.set_xticklabels(["0.25", "0.5", "1", "2", "4"])
@@ -1766,6 +1831,7 @@ def figure6(
     handles = []
     labels_leg = []
 
+    segs6 = []
     for col in ("yes", "no"):
         lab, color = style[col]
         vals = tab[col].values
@@ -1775,9 +1841,26 @@ def figure6(
             label=lab, color=color,
             edgecolor="white", linewidth=0.45, height=0.64,
         )
+        for yi, (x0, v) in enumerate(zip(left, vals)):
+            if v >= 4.0:
+                axC.text(x0 + v / 2.0, yi, f"{v:.1f}%", va="center",
+                         ha="center", fontsize=9.5, color="white",
+                         fontweight="semibold")
         handles.append(bars[0])
         labels_leg.append(lab)
+        segs6.append(np.asarray(vals, dtype=float))
         left += vals
+
+    # Audit R1 : toutes les partitions sont étiquetées ; les segments < 4 %
+    # (trop étroits pour un libellé interne) sont détaillés après le total.
+    for yi, tot in enumerate(left):
+        lit_v, unlit_v = segs6[0][yi], segs6[1][yi]
+        txt = f"{tot:.1f}%"
+        if (0 < lit_v < 4.0) or (0 < unlit_v < 4.0):
+            txt += f" (lit {lit_v:.1f}%, unlit {unlit_v:.1f}%)"
+        axC.text(tot + 0.6, yi, txt, va="center", ha="left",
+                 fontsize=9.5, color="#444444")
+    axC.set_xlim(0, float(np.nanmax(left)) * 1.55)
 
     axC.set_yticks(yy)
     axC.set_yticklabels([SPORT_DISPLAY.get(x, x) for x in order])
@@ -1804,7 +1887,7 @@ def figure6(
     # Reserve explicit headroom for panel a; without this, the title can
     # touch the upper canvas boundary in the publication export.
     fig.subplots_adjust(
-        left=0.10, right=0.975,
+        left=0.165, right=0.975,
         bottom=0.10, top=0.94,
     )
     _save_figure(fig, output)
@@ -1899,7 +1982,7 @@ def figureS1(
                 0.02, 0.02,
                 f"{share:.0f}% significant contraction",
                 transform=ax.transAxes,
-                fontsize=7.4,
+                fontsize=9.2,
                 bbox=dict(
                     facecolor="white",
                     edgecolor="none",
@@ -2435,8 +2518,8 @@ def figureS5(cross_path, output, outdoor_only=True):
         2, 3,
         height_ratios=[1.0, 0.075],
         width_ratios=[1.05, 1.05, 1.40],
-        hspace=0.10,
-        wspace=0.52,
+        hspace=0.30,
+        wspace=0.62,
     )
 
     ax0 = fig.add_subplot(gs[0, 0])
@@ -2508,7 +2591,7 @@ def figureS5(cross_path, output, outdoor_only=True):
             color="#8FA8B3", height=0.66
         )
         ax2.set_yticks(yy)
-        ax2.set_yticklabels(wrapped, fontsize=7.8)
+        ax2.set_yticklabels(wrapped, fontsize=9.8)
         ax2.set_xlabel("Number of facilities")
         _set_panel_title(
             ax2,
@@ -2529,9 +2612,13 @@ def figureS5(cross_path, output, outdoor_only=True):
         frameon=False,
     )
 
+    for ax_count in (ax0, ax2):
+        ax_count.xaxis.set_major_formatter(
+            plt.FuncFormatter(lambda v, _: f"{v / 1000:.0f}k" if v else "0")
+        )
     fig.subplots_adjust(
-        left=0.115, right=0.975,
-        bottom=0.09, top=0.96,
+        left=0.145, right=0.975,
+        bottom=0.07, top=0.95,
     )
     _save_figure(fig, output)
 
@@ -2606,8 +2693,8 @@ def figureS6(
         gs = fig.add_gridspec(
             nrows + 1, 3,
             height_ratios=[*([1.0] * nrows), CBAR_ROW],
-            hspace=0.16,
-            wspace=0.08,
+            hspace=0.32,
+            wspace=0.12,
         )
 
         axes = np.empty((nrows, 3), dtype=object)
@@ -2731,8 +2818,9 @@ def figureS6(
             im_diff, cax=cax_diff,
             orientation="horizontal",
             boundaries=diff_bounds,
+            ticks=[-0.06, -0.04, -0.02, 0.0],
         )
-        cb2.set_label("Probability change")
+        cb2.set_label("Probability change (0.01 = 1 percentage point)")
 
         fig.subplots_adjust(
             left=0.075, right=0.975,

@@ -93,19 +93,20 @@ def load_era5land(path, bbox=""):
 
 
 def deaccumulate_ssrd(ssrd, times):
-    """ERA5-Land : ssrd est accumulé depuis 00 UTC (reset quotidien).
-    Renvoie le flux horaire (W/m²). Regroupe par jour UTC, diff, 1er pas brut."""
-    t = pd.DatetimeIndex(times)
-    day = t.floor("D")
+    """ERA5-Land : ssrd est accumulé depuis 00 UTC ; la remise à zéro intervient au pas
+    de 01 UTC (cumul de la 1re heure) et la valeur de 00 UTC est le cumul des 24 h
+    précédentes. Flux(t) = acc(t) - acc(t-1), sauf à 01 UTC où flux = acc(t).
+    Le 1er pas du fichier (00 UTC, sans antécédent) est neutralisé (nuit).
+    Même convention que deaccum_generic (pipeline dashboard) et
+    compute_s3_solar_sensitivity.py. Correctif déc. 2026 : l'ancienne version
+    groupait par jour UTC et attribuait au pas de 00 UTC le cumul de toute la
+    veille ; ce pas (01 h CET / 02 h CEST) est hors fenêtre 06-23 h, donc sans
+    effet sur les comptages publiés."""
+    hour = pd.DatetimeIndex(times).hour.to_numpy()
     flux = np.empty_like(ssrd, dtype=np.float32)
-    for d in np.unique(day):
-        m = np.where(day == d)[0]
-        block = ssrd[m]
-        db = np.empty_like(block)
-        db[0] = block[0]
-        if len(m) > 1:
-            db[1:] = np.diff(block, axis=0)
-        flux[m] = db
+    flux[0] = ssrd[0] if hour[0] == 1 else 0.0
+    flux[1:] = ssrd[1:] - ssrd[:-1]
+    flux[hour == 1] = ssrd[hour == 1]
     flux /= 3600.0                      # J/m² accumulés sur l'heure → W/m²
     np.clip(flux, 0.0, None, out=flux)  # bruit numérique
     return flux
